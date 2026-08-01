@@ -120,6 +120,12 @@ p .details {
     margin-top: 0px;
 }
 
+#login-form {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
 .redeem-btn {
     background: #EF553D;
     color: #061831;
@@ -129,8 +135,9 @@ p .details {
     font-size: 14px;
     border-radius: 70px;
     cursor: pointer;
-    margin-top: 20px;
+    margin: 20px auto 0;
     font-family: "Baloo 2", sans-serif;
+    display: block;
 
     &:hover,
     &:active {

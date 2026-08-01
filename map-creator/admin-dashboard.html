@@ -1,0 +1,1377 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@400..800&display=swap');
+
+        /* Override global body max-width for admin dashboard */
+        body {
+            max-width: none !important;
+            width: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+
+        .container {
+            max-width: none !important;
+            padding: 0 !important;
+        }
+
+        html {
+            width: 100% !important;
+        }
+    </style>
+    <title>Admin Dashboard - Avencha</title>
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <script src="../scanner/config.js"></script>
+    <link rel="stylesheet" href="../scanner/style.css">
+    <style>
+        .admin-dashboard {
+            max-width: none;
+            margin: 0 auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            width: 80% !important;
+        }
+
+        .dashboard-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+
+        .dashboard-header h2 {
+            margin: 0;
+        }
+
+        .logout-btn {
+            background: #6c757d;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-family: 'Baloo 2', sans-serif;
+            font-size: 14px;
+        }
+
+        .logout-btn:hover {
+            background: #5a6268;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            border-bottom: 2px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .tab-button {
+            padding: 10px 20px;
+            background: transparent;
+            color: white;
+            border: none;
+            border-bottom: 3px solid transparent;
+            cursor: pointer;
+            font-family: 'Baloo 2', sans-serif;
+            font-weight: 600;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+
+        .tab-button.active {
+            color: #F7A829;
+            border-bottom-color: #F7A829;
+        }
+
+        .tab-button:hover {
+            color: #F7A829;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .table-container {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            padding: 20px;
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            color: white;
+        }
+
+        table thead {
+            background: rgba(247, 168, 41, 0.1);
+        }
+
+        table th {
+            color: #F7A829;
+            padding: 12px;
+            text-align: left;
+            font-weight: 600;
+            border-bottom: 2px solid #F7A829;
+        }
+
+        table td {
+            padding: 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        table tr:hover {
+            background: rgba(247, 168, 41, 0.05);
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .status-badge.pending {
+            background: #FFA500;
+            color: white;
+        }
+
+        .status-badge.actioned {
+            background: #28a745;
+            color: white;
+        }
+
+        .action-btn {
+            padding: 6px 12px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-family: 'Baloo 2', sans-serif;
+            font-size: 12px;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        .action-btn.mark-done {
+            background: #28a745;
+            color: white;
+        }
+
+        .action-btn.mark-done:hover {
+            background: #218838;
+        }
+
+        .action-btn.mark-pending {
+            background: #FFA500;
+            color: white;
+        }
+
+        .action-btn.mark-pending:hover {
+            background: #ff8c00;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #aaa;
+        }
+
+        .empty-state p {
+            color: #aaa;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+        }
+
+        .modal.active {
+            display: block;
+        }
+
+        .modal-content {
+            background: #061831;
+            margin: 5% auto;
+            padding: 30px;
+            border: 1px solid #F7A829;
+            border-radius: 15px;
+            width: 90%;
+            /* max-width: 80vw; */
+            max-height: 80vh;
+            overflow-y: auto;
+            color: white;
+        }
+
+        .modal-content h3 {
+            color: #F7A829;
+            margin-top: 0;
+        }
+
+        .modal-content p {
+            color: white;
+            line-height: 1.6;
+        }
+
+        .close-btn {
+            background: #6c757d;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-family: 'Baloo 2', sans-serif;
+            margin-top: 20px;
+        }
+
+        .close-btn:hover {
+            background: #5a6268;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #F7A829;
+        }
+
+        .error-message {
+            background: #dc3545;
+            color: white;
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+        }
+
+        .success-message {
+            background: #28a745;
+            color: white;
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+        }
+
+        .filter-section {
+            margin-bottom: 20px;
+            display: flex;
+            gap: 10px;
+        }
+
+        .filter-section select {
+            padding: 8px 12px;
+            border-radius: 6px;
+            border: 1px solid #F7A829;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            font-family: 'Baloo 2', sans-serif;
+        }
+
+        .filter-section select option {
+            background: #061831;
+            color: white;
+        }
+
+        @media (max-width: 768px) {
+            .admin-dashboard {
+                padding: 10px;
+            }
+
+            .table-container {
+                padding: 10px;
+            }
+
+            table {
+                font-size: 12px;
+            }
+
+            table th,
+            table td {
+                padding: 6px;
+            }
+
+            .action-btn {
+                padding: 4px 8px;
+                font-size: 10px;
+            }
+        }
+
+        /* Map Creation Form Styles */
+        .form-group {
+            margin: 15px 0;
+            text-align: left;
+        }
+
+        .form-group label {
+            display: block;
+            color: #F7A829;
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid #ccc;
+            font-family: 'Baloo 2', sans-serif;
+            box-sizing: border-box;
+            background: rgba(255, 255, 255, 0.9);
+            color: #333;
+        }
+
+        .form-group textarea {
+            min-height: 80px;
+            resize: vertical;
+        }
+
+        .step-container {
+            background: rgba(0, 0, 0, 0.2);
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            border: 1px solid rgba(247, 168, 41, 0.3);
+        }
+
+        .add-step-btn {
+            background: #F7A829;
+            color: #061831;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-family: 'Baloo 2', sans-serif;
+            font-weight: 600;
+            margin: 10px 0;
+            transition: all 0.3s;
+        }
+
+        .add-step-btn:hover {
+            background: #f59e1a;
+            transform: translateY(-2px);
+        }
+
+        .remove-step-btn {
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 5px 15px;
+            border-radius: 15px;
+            cursor: pointer;
+            font-family: 'Baloo 2', sans-serif;
+            float: right;
+            transition: all 0.3s;
+        }
+
+        .remove-step-btn:hover {
+            background: #c82333;
+        }
+
+        .admin-dashboard {
+            width: 100%;
+            margin: 0 auto;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        /* Override redeem-btn centering in admin dashboard */
+        #create-map .redeem-btn,
+        #create-map button[onclick="createMap()"] {
+            display: block !important;
+            margin: 20px auto !important;
+            width: auto !important;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="admin-dashboard">
+        <div class="dashboard-header">
+            <div>
+                <a href="../index.html"><img src="../scanner/resources/logo.svg" alt="Avencha" height="50"></a>
+                <h2 style="margin: 10px 0 0 0;">Admin Dashboard</h2>
+            </div>
+            <button onclick="logout()" class="logout-btn">Logout</button>
+        </div>
+
+        <div id="message-container"></div>
+
+        <div class="tabs">
+            <button class="tab-button active" onclick="switchTab('support-inquiries')">Support Inquiries</button>
+            <button class="tab-button" onclick="switchTab('deletion-requests')">Deletion Requests</button>
+            <button class="tab-button" onclick="switchTab('customer-feedback')">Customer Feedback</button>
+            <button class="tab-button" onclick="switchTab('create-map')">Create Map</button>
+        </div>
+
+        <!-- Support Inquiries Tab -->
+        <div id="support-inquiries" class="tab-content active">
+            <div class="filter-section">
+                <select id="support-filter" onchange="filterSupportInquiries()">
+                    <option value="">All</option>
+                    <option value="false">Pending</option>
+                    <option value="true">Actioned</option>
+                </select>
+            </div>
+            <div class="table-container">
+                <div id="support-loading" class="loading">Loading support inquiries...</div>
+                <div id="support-content"></div>
+            </div>
+        </div>
+
+        <!-- Deletion Requests Tab -->
+        <div id="deletion-requests" class="tab-content">
+            <div class="filter-section">
+                <select id="deletion-filter" onchange="filterDeletionRequests()">
+                    <option value="">All</option>
+                    <option value="false">Pending</option>
+                    <option value="true">Actioned</option>
+                </select>
+            </div>
+            <div class="table-container">
+                <div id="deletion-loading" class="loading">Loading deletion requests...</div>
+                <div id="deletion-content"></div>
+            </div>
+        </div>
+
+        <!-- Customer Feedback Tab -->
+        <div id="customer-feedback" class="tab-content">
+            <div class="filter-section">
+                <select id="feedback-map-filter" onchange="filterCustomerFeedback()">
+                    <option value="">All Maps</option>
+                </select>
+                <input type="date" id="feedback-start-date" onchange="filterCustomerFeedback()" placeholder="Start Date" style="padding: 8px 12px; border-radius: 6px; border: 1px solid #F7A829; background: rgba(255, 255, 255, 0.1); color: white; font-family: 'Baloo 2', sans-serif;">
+                <input type="date" id="feedback-end-date" onchange="filterCustomerFeedback()" placeholder="End Date" style="padding: 8px 12px; border-radius: 6px; border: 1px solid #F7A829; background: rgba(255, 255, 255, 0.1); color: white; font-family: 'Baloo 2', sans-serif;">
+                <button onclick="clearFeedbackFilters()" style="padding: 8px 12px; border-radius: 6px; background: #6c757d; color: white; border: none; cursor: pointer; font-family: 'Baloo 2', sans-serif;">Clear Filters</button>
+            </div>
+            <div class="table-container">
+                <div id="feedback-loading" class="loading">Loading customer feedback...</div>
+                <div id="feedback-content"></div>
+            </div>
+        </div>
+
+        <!-- Create Map Tab -->
+        <div id="create-map" class="tab-content">
+            <div style="max-width: 800px; margin: 0 auto; display: flex; justify-content: center;">
+                <div style="background: rgba(255, 255, 255, 0.1); padding: 30px; border-radius: 15px; width: 100%;">
+                    <h3 style="color: #F7A829;">Map Details</h3>
+
+                    <div class="form-group">
+                        <label>Map Name</label>
+                        <input type="text" id="name" placeholder="Enter map name">
+                    </div>
+
+                    <div class="form-group">
+                        <label>Number of Attendees</label>
+                        <input type="text" id="numberOfAttendees" placeholder="e.g., 2-4 people">
+                    </div>
+
+                    <div class="form-group">
+                        <label>Cost ($)</label>
+                        <input type="number" id="cost" step="0.01" placeholder="10.00">
+                    </div>
+
+                    <div class="form-group">
+                        <label>Tags (comma separated)</label>
+                        <input type="text" id="tags" placeholder="food, adventure, nightlife">
+                    </div>
+
+                    <div class="form-group">
+                        <label>Location</label>
+                        <input type="text" id="location" placeholder="City or area">
+                    </div>
+
+                    <div class="form-group">
+                        <label>Description</label>
+                        <textarea id="description" placeholder="Describe the avencha"></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Requirements (comma separated)</label>
+                        <input type="text" id="requirements" placeholder="Valid ID, Comfortable shoes">
+                    </div>
+
+                    <div class="form-group">
+                        <label>Duration Hours</label>
+                        <input type="text" id="durationHours" placeholder="e.g., 3-4 hours">
+                    </div>
+
+                    <div class="form-group">
+                        <label>Completion Hours</label>
+                        <input type="text" id="completionHours" placeholder="e.g., 2-3 hours">
+                    </div>
+
+                    <div class="form-group">
+                        <label>Image URL</label>
+                        <input type="text" id="imageUrl" placeholder="https://...">
+                    </div>
+
+                    <div class="form-group">
+                        <label>Inclusions (comma separated)</label>
+                        <input type="text" id="inclusions" placeholder="1 drink, Entry ticket, Dessert">
+                    </div>
+
+                    <h3 style="color: #F7A829; margin-top: 40px;">Map Steps</h3>
+
+                    <div id="stepsContainer"></div>
+
+                    <button onclick="addStep()" class="add-step-btn">+ Add Step</button>
+
+                    <button onclick="createMap()"
+                        style="background: #EF553D; color: white; border: none; padding: 12px 30px; border-radius: 70px; cursor: pointer; font-family: 'Baloo 2', sans-serif; margin: 20px auto; font-weight: 600; transition: all 0.3s; display: block; text-align: center;"
+                        onmouseover="this.style.background='#d63d2b'"
+                        onmouseout="this.style.background='#EF553D'">CREATE MAP</button>
+
+                    <div id="message" style="margin-top: 20px;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Details Modal -->
+        <div id="detailsModal" class="modal">
+            <div class="modal-content">
+                <button onclick="closeModal()"
+                    style="float: right; background: none; border: none; color: #F7A829; font-size: 24px; cursor: pointer;">×</button>
+                <div id="modal-body"></div>
+                <button onclick="closeModal()" class="close-btn">Close</button>
+            </div>
+        </div>
+
+        <script>
+            var supabase = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
+
+            let supportInquiries = [];
+            let deletionRequests = [];
+            let allMaps = [];
+            let customerFeedback = [];
+
+            // Tab switching
+            function switchTab(tabName) {
+                document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+                document.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('active'));
+                document.getElementById(tabName).classList.add('active');
+                event.target.classList.add('active');
+
+                if (tabName === 'support-inquiries') {
+                    loadSupportInquiries();
+                } else if (tabName === 'deletion-requests') {
+                    loadDeletionRequests();
+                } else if (tabName === 'customer-feedback') {
+                    loadCustomerFeedback();
+                } 
+            }
+
+            // Load support inquiries
+            async function loadSupportInquiries() {
+                try {
+                    document.getElementById('support-loading').style.display = 'block';
+                    document.getElementById('support-content').innerHTML = '';
+
+                    const { data, error } = await supabase
+                        .from('support_inquiries')
+                        .select('*')
+                        .order('created_at', { ascending: false });
+
+                    if (error) throw error;
+
+                    supportInquiries = data || [];
+                    renderSupportInquiries(supportInquiries);
+                } catch (error) {
+                    showMessage(`Error loading support inquiries: ${error.message}`, 'error');
+                    document.getElementById('support-content').innerHTML = '<p style="color: #dc3545;">Failed to load data</p>';
+                } finally {
+                    document.getElementById('support-loading').style.display = 'none';
+                }
+            }
+
+            // Render support inquiries table
+            function renderSupportInquiries(data) {
+                if (data.length === 0) {
+                    document.getElementById('support-content').innerHTML = '<div class="empty-state"><p>No support inquiries found</p></div>';
+                    return;
+                }
+
+                let html = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Email</th>
+                            <th>Subject</th>
+                            <th>Status</th>
+                            <th>Date</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+
+                data.forEach(inquiry => {
+                    const date = new Date(inquiry.created_at).toLocaleDateString();
+                    const status = inquiry.actioned ? 'actioned' : 'pending';
+                    const statusText = inquiry.actioned ? 'Actioned' : 'Pending';
+                    const buttonText = inquiry.actioned ? 'Mark Pending' : 'Mark Done';
+                    const buttonClass = inquiry.actioned ? 'mark-pending' : 'mark-done';
+
+                    html += `
+                    <tr>
+                        <td>${inquiry.email || 'N/A'}</td>
+                        <td>${inquiry.subject || 'N/A'}</td>
+                        <td><span class="status-badge ${status}">${statusText}</span></td>
+                        <td>${date}</td>
+                        <td>
+                            <button class="action-btn ${buttonClass}" onclick="toggleSupportStatus(${inquiry.id}, ${!inquiry.actioned})">${buttonText}</button>
+                            <button class="action-btn" style="background: #0056b3; color: white; margin-left: 4px;" onclick="viewSupportDetails(${inquiry.id})">View</button>
+                        </td>
+                    </tr>
+                `;
+                });
+
+                html += `
+                    </tbody>
+                </table>
+            `;
+
+                document.getElementById('support-content').innerHTML = html;
+            }
+
+            // Filter support inquiries
+            function filterSupportInquiries() {
+                const filter = document.getElementById('support-filter').value;
+                let filtered = supportInquiries;
+
+                if (filter !== '') {
+                    const isActioned = filter === 'true';
+                    filtered = supportInquiries.filter(item => item.actioned === isActioned);
+                }
+
+                renderSupportInquiries(filtered);
+            }
+
+            // Toggle support inquiry status
+            async function toggleSupportStatus(id, newStatus) {
+                try {
+                    const { error } = await supabase
+                        .from('support_inquiries')
+                        .update({ actioned: newStatus })
+                        .eq('id', id);
+
+                    if (error) throw error;
+
+                    showMessage('Status updated successfully', 'success');
+                    loadSupportInquiries();
+                } catch (error) {
+                    showMessage(`Error updating status: ${error.message}`, 'error');
+                }
+            }
+
+            // View support inquiry details
+            async function viewSupportDetails(id) {
+                const inquiry = supportInquiries.find(i => i.id === id);
+                if (!inquiry) return;
+
+                const date = new Date(inquiry.created_at).toLocaleString();
+                let html = `
+                <h3>Support Inquiry Details</h3>
+                <p><strong>Email:</strong> ${inquiry.email || 'N/A'}</p>
+                <p><strong>Subject:</strong> ${inquiry.subject || 'N/A'}</p>
+                <p><strong>Date:</strong> ${date}</p>
+                <p><strong>Status:</strong> ${inquiry.actioned ? 'Actioned' : 'Pending'}</p>
+                <p><strong>Message:</strong></p>
+                <p style="background: rgba(0,0,0,0.3); padding: 12px; border-radius: 6px; white-space: pre-wrap; word-break: break-word;">${inquiry.message || 'No message provided'}</p>
+            `;
+
+                document.getElementById('modal-body').innerHTML = html;
+                document.getElementById('detailsModal').classList.add('active');
+            }
+
+            // Load deletion requests
+            async function loadDeletionRequests() {
+                try {
+                    document.getElementById('deletion-loading').style.display = 'block';
+                    document.getElementById('deletion-content').innerHTML = '';
+
+                    const { data, error } = await supabase
+                        .from('deletion_requests')
+                        .select('*')
+                        .order('created_at', { ascending: false });
+
+                    if (error) throw error;
+
+                    deletionRequests = data || [];
+                    renderDeletionRequests(deletionRequests);
+                } catch (error) {
+                    showMessage(`Error loading deletion requests: ${error.message}`, 'error');
+                    document.getElementById('deletion-content').innerHTML = '<p style="color: #dc3545;">Failed to load data</p>';
+                } finally {
+                    document.getElementById('deletion-loading').style.display = 'none';
+                }
+            }
+
+            // Render deletion requests table
+            function renderDeletionRequests(data) {
+                if (data.length === 0) {
+                    document.getElementById('deletion-content').innerHTML = '<div class="empty-state"><p>No deletion requests found</p></div>';
+                    return;
+                }
+
+                let html = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Email</th>
+                            <th>Name</th>
+                            <th>Status</th>
+                            <th>Date</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+
+                data.forEach(request => {
+                    const date = new Date(request.created_at).toLocaleDateString();
+                    const status = request.actioned ? 'actioned' : 'pending';
+                    const statusText = request.actioned ? 'Actioned' : 'Pending';
+                    const buttonText = request.actioned ? 'Mark Pending' : 'Mark Done';
+                    const buttonClass = request.actioned ? 'mark-pending' : 'mark-done';
+
+                    html += `
+                    <tr>
+                        <td>${request.email || 'N/A'}</td>
+                        <td>${request.full_name || 'N/A'}</td>
+                        <td><span class="status-badge ${status}">${statusText}</span></td>
+                        <td>${date}</td>
+                        <td>
+                            <button class="action-btn ${buttonClass}" onclick="toggleDeletionStatus(${request.id}, ${!request.actioned})">${buttonText}</button>
+                            <button class="action-btn" style="background: #0056b3; color: white; margin-left: 4px;" onclick="viewDeletionDetails(${request.id})">View</button>
+                        </td>
+                    </tr>
+                `;
+                });
+
+                html += `
+                    </tbody>
+                </table>
+            `;
+
+                document.getElementById('deletion-content').innerHTML = html;
+            }
+
+            // Filter deletion requests
+            function filterDeletionRequests() {
+                const filter = document.getElementById('deletion-filter').value;
+                let filtered = deletionRequests;
+
+                if (filter !== '') {
+                    const isActioned = filter === 'true';
+                    filtered = deletionRequests.filter(item => item.actioned === isActioned);
+                }
+
+                renderDeletionRequests(filtered);
+            }
+
+            // Toggle deletion request status
+            async function toggleDeletionStatus(id, newStatus) {
+                try {
+                    const { error } = await supabase
+                        .from('deletion_requests')
+                        .update({ actioned: newStatus })
+                        .eq('id', id);
+
+                    if (error) throw error;
+
+                    showMessage('Status updated successfully', 'success');
+                    loadDeletionRequests();
+                } catch (error) {
+                    showMessage(`Error updating status: ${error.message}`, 'error');
+                }
+            }
+
+            // View deletion request details
+            async function viewDeletionDetails(id) {
+                const request = deletionRequests.find(r => r.id === id);
+                if (!request) return;
+
+                const date = new Date(request.created_at).toLocaleString();
+                let html = `
+                <h3>Deletion Request Details</h3>
+                <p><strong>Email:</strong> ${request.email || 'N/A'}</p>
+                <p><strong>Name:</strong> ${request.full_name || 'N/A'}</p>
+                <p><strong>Date:</strong> ${date}</p>
+                <p><strong>Status:</strong> ${request.actioned ? 'Actioned' : 'Pending'}</p>
+                <p><strong>Reason:</strong></p>
+                <p style="background: rgba(0,0,0,0.3); padding: 12px; border-radius: 6px; white-space: pre-wrap; word-break: break-word;">${request.reason || 'No reason provided'}</p>
+            `;
+
+                document.getElementById('modal-body').innerHTML = html;
+                document.getElementById('detailsModal').classList.add('active');
+            }
+
+            // Modal functions
+            function closeModal() {
+                document.getElementById('detailsModal').classList.remove('active');
+            }
+
+            window.onclick = function (event) {
+                const modal = document.getElementById('detailsModal');
+                if (event.target == modal) {
+                    modal.classList.remove('active');
+                }
+            }
+
+            // Show messages
+            function showMessage(text, type) {
+                const container = document.getElementById('message-container');
+                const messageClass = type === 'error' ? 'error-message' : 'success-message';
+                container.innerHTML = `<div class="${messageClass}">${text}</div>`;
+                setTimeout(() => {
+                    container.innerHTML = '';
+                }, 3000);
+            }
+
+            // Logout
+            async function logout() {
+                await supabase.auth.signOut();
+                window.location.href = 'index.html';
+            }
+
+            // Check auth on load
+            window.onload = async function () {
+                const { data: { session } } = await supabase.auth.getSession();
+
+                if (!session) {
+                    window.location.href = 'index.html';
+                    return;
+                }
+
+                // Try to load data - if permission denied, user is not admin
+                try {
+                    loadSupportInquiries();
+                } catch (error) {
+                    if (error.message.includes('permission')) {
+                        await supabase.auth.signOut();
+                        window.location.href = 'index.html';
+                    }
+                }
+            };
+
+            // ============================================================================
+            // MAP CREATION FUNCTIONS
+            // ============================================================================
+
+            let stepCount = 0;
+
+            function addStep() {
+                stepCount++;
+                const container = document.getElementById('stepsContainer');
+                const stepDiv = document.createElement('div');
+                stepDiv.className = 'step-container';
+                stepDiv.id = `step-${stepCount}`;
+
+                stepDiv.innerHTML = `
+                <button onclick="removeStep(${stepCount})" class="remove-step-btn">Remove</button>
+                <h4 style="color: #F7A829;">Step ${stepCount}</h4>
+                
+                <div class="form-group">
+                    <label>Location</label>
+                    <input type="text" id="step${stepCount}_location" placeholder="Location name">
+                </div>
+                
+                <div class="form-group">
+                    <label>Opening Hours</label>
+                    <input type="text" id="step${stepCount}_openingHours" placeholder="e.g., 9am-5pm">
+                </div>
+                
+                <div class="form-group">
+                    <label>Description</label>
+                    <textarea id="step${stepCount}_description" placeholder="Step description"></textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label>Map URL</label>
+                    <input type="text" id="step${stepCount}_mapUrl" placeholder="Google Maps URL">
+                </div>
+                
+                <div class="form-group">
+                    <label>Latitude</label>
+                    <input type="number" step="any" id="step${stepCount}_latitude" placeholder="0.0">
+                </div>
+                
+                <div class="form-group">
+                    <label>Longitude</label>
+                    <input type="number" step="any" id="step${stepCount}_longitude" placeholder="0.0">
+                </div>
+                
+                <div class="form-group">
+                    <label>Notes (optional) </label>
+                    <textarea id="step${stepCount}_notes" placeholder="Entry is free, so just walk right in!"></textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label>Final Words (optional)</label>
+                    <input type="text" id="step${stepCount}_finalWords" placeholder="We hope you enjoyed this step!">
+                </div>
+                
+                <div class="form-group">
+                    <label>Inclusion Title (optional)</label>
+                    <input type="text" id="step${stepCount}_inclusionTitle" placeholder="e.g., 1 drink">
+                </div>
+                
+                <div class="form-group">
+                    <label>Inclusion Options (optional)</label>
+                    <input type="text" id="step${stepCount}_inclusionOptions" placeholder="Beer, Wine, Soft Drink">
+                </div>
+                
+                <div class="form-group">
+                    <label>Inclusion Instructions (optional)</label>
+                    <textarea id="step${stepCount}_inclusionInstructions" placeholder="The staff will scan the QR Code to verify and redeem your included item"></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label>Step Type</label>
+                    <select id="step${stepCount}_stepType" onchange="toggleStepTypeFields(${stepCount})">
+                        <option value="clue">Clue</option>
+                        <option value="wordsearch">Word Search</option>
+                        <option value="multipleChoice">Multiple Choice</option>
+                        <option value="cipher">Cipher</option>
+                    </select>
+                </div>
+                
+                <div id="step${stepCount}_typeFields"></div>
+            `;
+
+                container.appendChild(stepDiv);
+            }
+
+            function removeStep(stepNum) {
+                document.getElementById(`step-${stepNum}`).remove();
+            }
+
+            function toggleStepTypeFields(stepNum) {
+                const stepType = document.getElementById(`step${stepNum}_stepType`).value;
+                const fieldsDiv = document.getElementById(`step${stepNum}_typeFields`);
+
+                let html = '';
+
+                if (stepType === 'clue') {
+                    html = `
+                    <div class="form-group">
+                        <label>Clues (one per line)</label>
+                        <textarea id="step${stepNum}_clueText" placeholder="Enter clues, one per line"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>Answer</label>
+                        <input type="text" id="step${stepNum}_clueAnswer" placeholder="Correct answer">
+                    </div>
+                `;
+                } else if (stepType === 'wordsearch') {
+                    html = `
+                    <div class="form-group">
+                        <label>Clue</label>
+                        <input type="text" id="step${stepNum}_wsClue" placeholder="Word search clue">
+                    </div>
+                    <div class="form-group">
+                        <label>Answer</label>
+                        <input type="text" id="step${stepNum}_wsAnswer" placeholder="Correct answer">
+                    </div>
+                    <div class="form-group">
+                        <label>Hint</label>
+                        <input type="text" id="step${stepNum}_wsHint" placeholder="Hint">
+                    </div>
+                `;
+                } else if (stepType === 'multipleChoice') {
+                    html = `
+                    <div class="form-group">
+                        <label>Options (format: option|true/false, one per line)</label>
+                        <textarea id="step${stepNum}_mcOptions" placeholder="Option 1|true\nOption 2|false\nOption 3|false"></textarea>
+                    </div>
+                `;
+                } else if (stepType === 'cipher') {
+                    html = `
+                    <div class="form-group">
+                        <label>Cipher Text (one per line)</label>
+                        <textarea id="step${stepNum}_cipherText" placeholder="Enter cipher text, one per line"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>Answer</label>
+                        <input type="text" id="step${stepNum}_cipherAnswer" placeholder="Correct answer">
+                    </div>
+                    <div class="form-group">
+                        <label>Hint</label>
+                        <input type="text" id="step${stepNum}_cipherHint" placeholder="Hint">
+                    </div>
+                `;
+                }
+
+                fieldsDiv.innerHTML = html;
+            }
+
+            async function createMap() {
+                const messageDiv = document.getElementById('message');
+                messageDiv.innerHTML = '';
+
+                try {
+                    // Get map data
+                    const mapData = {
+                        name: document.getElementById('name').value,
+                        number_of_attendees: document.getElementById('numberOfAttendees').value,
+                        cost: parseFloat(document.getElementById('cost').value) || 0,
+                        location: document.getElementById('location').value,
+                        description: document.getElementById('description').value,
+                        duration_hours: document.getElementById('durationHours').value,
+                        completion_hours: document.getElementById('completionHours').value,
+                        image_url: document.getElementById('imageUrl').value
+                    };
+
+                    // Insert map
+                    const { data: map, error: mapError } = await supabase
+                        .from('adventure_maps')
+                        .insert(mapData)
+                        .select()
+                        .single();
+
+                    if (mapError) throw mapError;
+
+                    const inclusions = document.getElementById('inclusions').value
+                        .split(',')
+                        .map(i => i.trim())
+                        .filter(i => i);
+
+                    if (inclusions.length > 0) {
+                        await supabase.from('map_inclusions').insert(
+                            inclusions.map(i => ({
+                                map_id: map.id,
+                                inclusion: i
+                            }))
+                        );
+                    }
+
+                    // Insert tags
+                    const tags = document.getElementById('tags').value.split(',').map(t => t.trim()).filter(t => t);
+                    if (tags.length > 0) {
+                        const tagData = tags.map(tag => ({ map_id: map.id, tag }));
+                        await supabase.from('map_tags').insert(tagData);
+                    }
+
+                    // Insert requirements
+                    const requirements = document.getElementById('requirements').value.split(',').map(r => r.trim()).filter(r => r);
+                    if (requirements.length > 0) {
+                        const reqData = requirements.map(requirement => ({ map_id: map.id, requirement }));
+                        await supabase.from('map_requirements').insert(reqData);
+                    }
+
+                    // Get steps data
+                    const steps = [];
+                    for (let i = 1; i <= stepCount; i++) {
+                        if (!document.getElementById(`step-${i}`)) continue;
+
+                        const stepType = document.getElementById(`step${i}_stepType`).value;
+                        const stepData = {
+                            map_id: map.id,
+                            step_number: i,
+                            location: document.getElementById(`step${i}_location`).value,
+                            opening_hours: document.getElementById(`step${i}_openingHours`).value,
+                            description: document.getElementById(`step${i}_description`).value,
+                            step_type: stepType,
+                            map_url: document.getElementById(`step${i}_mapUrl`).value,
+                            latitude: parseFloat(document.getElementById(`step${i}_latitude`).value) || 0,
+                            longitude: parseFloat(document.getElementById(`step${i}_longitude`).value) || 0,
+                            notes: document.getElementById(`step${i}_notes`).value || null,
+                            final_words: document.getElementById(`step${i}_finalWords`).value || null,
+                            inclusion_title: document.getElementById(`step${i}_inclusionTitle`).value || null,
+                            inclusion_options: document.getElementById(`step${i}_inclusionOptions`).value || null,
+                            inclusion_instructions: document.getElementById(`step${i}_inclusionInstructions`).value || null
+                        };
+
+                        // Add step-type specific data
+                        if (stepType === 'clue') {
+                            const clueTextEl = document.getElementById(`step${i}_clueText`);
+                            const clueAnswerEl = document.getElementById(`step${i}_clueAnswer`);
+                            if (clueTextEl && clueAnswerEl) {
+                                const textList = clueTextEl.value.split('\n').filter(t => t.trim());
+                                stepData.clues = JSON.stringify({
+                                    textList: textList,
+                                    answer: clueAnswerEl.value
+                                });
+                            }
+                        } else if (stepType === 'wordsearch') {
+                            const wsClueEl = document.getElementById(`step${i}_wsClue`);
+                            const wsAnswerEl = document.getElementById(`step${i}_wsAnswer`);
+                            const wsHintEl = document.getElementById(`step${i}_wsHint`);
+                            if (wsClueEl && wsAnswerEl && wsHintEl) {
+                                stepData.word_search = JSON.stringify({
+                                    clue: wsClueEl.value,
+                                    answer: wsAnswerEl.value,
+                                    hint: wsHintEl.value
+                                });
+                            }
+                        } else if (stepType === 'multipleChoice') {
+                            const mcOptionsEl = document.getElementById(`step${i}_mcOptions`);
+                            if (mcOptionsEl) {
+                                const options = mcOptionsEl.value
+                                    .split('\n')
+                                    .filter(o => o.trim())
+                                    .map(o => {
+                                        const [title, isCorrect] = o.split('|');
+                                        return { title: title.trim(), isCorrect: isCorrect.trim() === 'true' };
+                                    });
+                                stepData.multiple_choice_options = JSON.stringify(options);
+                            }
+                        } else if (stepType === 'cipher') {
+                            const cipherTextEl = document.getElementById(`step${i}_cipherText`);
+                            const cipherAnswerEl = document.getElementById(`step${i}_cipherAnswer`);
+                            const cipherHintEl = document.getElementById(`step${i}_cipherHint`);
+                            if (cipherTextEl && cipherAnswerEl && cipherHintEl) {
+                                const textList = cipherTextEl.value.split('\n').filter(t => t.trim());
+                                stepData.cipher = JSON.stringify({
+                                    textList: textList,
+                                    answer: cipherAnswerEl.value,
+                                    hint: cipherHintEl.value
+                                });
+                            }
+                        }
+
+                        steps.push(stepData);
+                    }
+
+                    // Insert steps
+                    if (steps.length > 0) {
+                        const { error: stepsError } = await supabase
+                            .from('map_steps')
+                            .insert(steps);
+
+                        if (stepsError) throw stepsError;
+                    }
+
+                    messageDiv.innerHTML = '<div class="success" style="background: #28a745; color: white; padding: 12px; border-radius: 6px;">Map created successfully!</div>';
+                    setTimeout(() => {
+                        // Reset form
+                        document.getElementById('name').value = '';
+                        document.getElementById('numberOfAttendees').value = '';
+                        document.getElementById('cost').value = '';
+                        document.getElementById('tags').value = '';
+                        document.getElementById('location').value = '';
+                        document.getElementById('description').value = '';
+                        document.getElementById('requirements').value = '';
+                        document.getElementById('durationHours').value = '';
+                        document.getElementById('completionHours').value = '';
+                        document.getElementById('imageUrl').value = '';
+                        document.getElementById('inclusions').value = '';
+                        document.getElementById('stepsContainer').innerHTML = '';
+                        stepCount = 0;
+                        messageDiv.innerHTML = '';
+                    }, 2000);
+
+                } catch (error) {
+                    messageDiv.innerHTML = `<div class="error" style="background: #dc3545; color: white; padding: 12px; border-radius: 6px;">Error: ${error.message}</div>`;
+                }
+            }
+
+            // ============================================================================
+            // CUSTOMER FEEDBACK FUNCTIONS
+            // ============================================================================
+
+            async function loadMapsForFilter() {
+                try {
+                    const { data, error } = await supabase
+                        .from('adventure_maps')
+                        .select('id, name')
+                        .order('name');
+
+                    if (error) {
+                        console.error('Error loading maps:', error);
+                        return;
+                    }
+
+                    console.log('Maps loaded:', data);
+                    allMaps = data || [];
+                    const select = document.getElementById('feedback-map-filter');
+                    
+                    // Rebuild options with all maps
+                    let html = '<option value="">All Maps</option>';
+                    allMaps.forEach(map => {
+                        html += `<option value="${map.id}">${map.name}</option>`;
+                    });
+                    select.innerHTML = html;
+                    console.log('Dropdown updated with', allMaps.length, 'maps');
+                } catch (error) {
+                    console.error('Error in loadMapsForFilter:', error);
+                }
+            }
+
+            async function loadCustomerFeedback() {
+                try {
+                    document.getElementById('feedback-loading').style.display = 'block';
+                    document.getElementById('feedback-content').innerHTML = '';
+
+                    // Load maps first for the dropdown
+                    await loadMapsForFilter();
+
+                    const { data, error } = await supabase
+                        .from('user_feedback')
+                        .select('*')
+                        .order('created_at', { ascending: false });
+
+                    if (error) throw error;
+
+                    console.log('Raw feedback data from Supabase:', data);
+                    customerFeedback = data || [];
+                    console.log('Processed feedback:', customerFeedback);
+                    renderCustomerFeedback(customerFeedback);
+                } catch (error) {
+                    console.error('Error loading customer feedback:', error);
+                    showMessage(`Error loading customer feedback: ${error.message}`, 'error');
+                    document.getElementById('feedback-content').innerHTML = '<p style="color: #dc3545;">Failed to load data</p>';
+                } finally {
+                    document.getElementById('feedback-loading').style.display = 'none';
+                }
+            }
+
+            function renderCustomerFeedback(data) {
+                if (data.length === 0) {
+                    document.getElementById('feedback-content').innerHTML = '<div class="empty-state"><p>No customer feedback found</p></div>';
+                    return;
+                }
+
+                let html = `
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>User ID</th>
+                                <th>Map</th>
+                                <th>Overall Rating</th>
+                                <th>Difficulty</th>
+                                <th>Recommendation</th>
+                                <th>Comments</th>
+                                <th>Date</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                `;
+
+                data.forEach(feedback => {
+                    console.log('Individual feedback item:', feedback);
+                    const date = new Date(feedback.created_at).toLocaleDateString();
+                    const userIdShort = (feedback.user_id || 'Unknown').substring(0, 8);
+                    const mapName = allMaps.find(m => m.id === feedback.map_id)?.name || `Map #${feedback.map_id}`;
+                    const overallRating = feedback.overall_rating || 0;
+                    const overallStars = '⭐'.repeat(overallRating);
+                    const difficultyRating = feedback.difficulty_rating || 0;
+                    const recommendationRating = feedback.recommendation_rating || 0;
+                    const comments = (feedback.comments || '').substring(0, 50);
+
+                    html += `
+                        <tr>
+                            <td>${userIdShort}...</td>
+                            <td>${mapName}</td>
+                            <td>${overallStars} (${overallRating}/5)</td>
+                            <td>${difficultyRating}/5</td>
+                            <td>${recommendationRating}/5</td>
+                            <td>${comments}...</td>
+                            <td>${date}</td>
+                            <td>
+                                <button class="action-btn" style="background: #0056b3; color: white; margin-left: 4px;" onclick="viewFeedbackDetails(${feedback.id})">View</button>
+                            </td>
+                        </tr>
+                    `;
+                });
+
+                html += `
+                        </tbody>
+                    </table>
+                `;
+
+                document.getElementById('feedback-content').innerHTML = html;
+            }
+
+            function filterCustomerFeedback() {
+                const mapId = document.getElementById('feedback-map-filter').value;
+                const startDate = document.getElementById('feedback-start-date').value;
+                const endDate = document.getElementById('feedback-end-date').value;
+
+                let filtered = customerFeedback;
+
+                // Filter by map
+                if (mapId) {
+                    filtered = filtered.filter(f => f.map_id === parseInt(mapId));
+                }
+
+                // Filter by date range
+                if (startDate) {
+                    const start = new Date(startDate);
+                    filtered = filtered.filter(f => new Date(f.created_at) >= start);
+                }
+
+                if (endDate) {
+                    const end = new Date(endDate);
+                    end.setHours(23, 59, 59, 999);
+                    filtered = filtered.filter(f => new Date(f.created_at) <= end);
+                }
+
+                renderCustomerFeedback(filtered);
+            }
+
+            function clearFeedbackFilters() {
+                document.getElementById('feedback-map-filter').value = '';
+                document.getElementById('feedback-start-date').value = '';
+                document.getElementById('feedback-end-date').value = '';
+                renderCustomerFeedback(customerFeedback);
+            }
+
+            async function viewFeedbackDetails(id) {
+                const feedback = customerFeedback.find(f => f.id === id);
+                if (!feedback) return;
+
+                const date = new Date(feedback.created_at).toLocaleString();
+                const mapName = allMaps.find(m => m.id === feedback.map_id)?.name || `Map #${feedback.map_id}`;
+                const overallRating = feedback.overall_rating || 0;
+                const overallStars = '⭐'.repeat(overallRating);
+                
+                // Format spot ratings if available
+                let spotRatingsHtml = '';
+                if (feedback.spot_ratings && typeof feedback.spot_ratings === 'object') {
+                    spotRatingsHtml = '<p><strong>Spot Ratings:</strong></p><ul>';
+                    for (const [spot, rating] of Object.entries(feedback.spot_ratings)) {
+                        const spotStars = '⭐'.repeat(rating || 0);
+                        spotRatingsHtml += `<li>${spot}: ${spotStars} (${rating}/5)</li>`;
+                    }
+                    spotRatingsHtml += '</ul>';
+                }
+
+                let html = `
+                    <h3>Customer Feedback Details</h3>
+                    <p><strong>User ID:</strong> ${feedback.user_id || 'Unknown'}</p>
+                    <p><strong>Map:</strong> ${mapName}</p>
+                    <p><strong>Overall Rating:</strong> ${overallStars} (${overallRating}/5)</p>
+                    <p><strong>Difficulty Rating:</strong> ${feedback.difficulty_rating || 0}/5</p>
+                    <p><strong>Recommendation Rating:</strong> ${feedback.recommendation_rating || 0}/5</p>
+                    <p><strong>Date:</strong> ${date}</p>
+                    ${spotRatingsHtml}
+                    <p><strong>Comments:</strong></p>
+                    <p style="background: rgba(0,0,0,0.3); padding: 12px; border-radius: 6px; white-space: pre-wrap; word-break: break-word;">${feedback.comments || 'No comments provided'}</p>
+                `;
+
+                document.getElementById('modal-body').innerHTML = html;
+                document.getElementById('detailsModal').classList.add('active');
+            }
+        </script>
+</body>
+
+</html>
