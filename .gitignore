@@ -1,0 +1,15 @@
+# Supabase Configuration
+# DO NOT commit your real config.js file with API keys
+scanner/config.js
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log
+npm-debug.log*
