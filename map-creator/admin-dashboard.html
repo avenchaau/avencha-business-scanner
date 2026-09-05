@@ -415,7 +415,7 @@
 
         <div class="tabs">
             <button class="tab-button active" onclick="switchTab('support-inquiries')">Support Inquiries</button>
-            <button class="tab-button" onclick="switchTab('deletion-requests')">Deletion Requests</button>
+            <button class="tab-button" onclick="switchTab('deletion-requests')">Deletion Feedback</button>
             <button class="tab-button" onclick="switchTab('customer-feedback')">Customer Feedback</button>
             <button class="tab-button" onclick="switchTab('create-map')">Create Map</button>
         </div>
@@ -435,17 +435,15 @@
             </div>
         </div>
 
-        <!-- Deletion Requests Tab -->
+        <!-- Deletion Feedback Tab -->
         <div id="deletion-requests" class="tab-content">
-            <div class="filter-section">
-                <select id="deletion-filter" onchange="filterDeletionRequests()">
-                    <option value="">All</option>
-                    <option value="false">Pending</option>
-                    <option value="true">Actioned</option>
-                </select>
-            </div>
+            <p style="color: #aaa; margin: 0 0 16px 0; line-height: 1.5;">
+                Accounts are now deleted immediately and permanently from within the app. These are the
+                anonymised reasons users optionally provided when deleting their account. This data contains
+                no name, email, or user identifier and cannot be linked back to a person.
+            </p>
             <div class="table-container">
-                <div id="deletion-loading" class="loading">Loading deletion requests...</div>
+                <div id="deletion-loading" class="loading">Loading deletion feedback...</div>
                 <div id="deletion-content"></div>
             </div>
         </div>
@@ -700,14 +698,14 @@
                 document.getElementById('detailsModal').classList.add('active');
             }
 
-            // Load deletion requests
+            // Load deletion feedback (anonymised deletion_audit rows)
             async function loadDeletionRequests() {
                 try {
                     document.getElementById('deletion-loading').style.display = 'block';
                     document.getElementById('deletion-content').innerHTML = '';
 
                     const { data, error } = await supabase
-                        .from('deletion_requests')
+                        .from('deletion_audit')
                         .select('*')
                         .order('created_at', { ascending: false });
 
@@ -716,17 +714,17 @@
                     deletionRequests = data || [];
                     renderDeletionRequests(deletionRequests);
                 } catch (error) {
-                    showMessage(`Error loading deletion requests: ${error.message}`, 'error');
+                    showMessage(`Error loading deletion feedback: ${error.message}`, 'error');
                     document.getElementById('deletion-content').innerHTML = '<p style="color: #dc3545;">Failed to load data</p>';
                 } finally {
                     document.getElementById('deletion-loading').style.display = 'none';
                 }
             }
 
-            // Render deletion requests table
+            // Render deletion feedback table (anonymised: date + reason only)
             function renderDeletionRequests(data) {
                 if (data.length === 0) {
-                    document.getElementById('deletion-content').innerHTML = '<div class="empty-state"><p>No deletion requests found</p></div>';
+                    document.getElementById('deletion-content').innerHTML = '<div class="empty-state"><p>No deletion feedback yet</p></div>';
                     return;
                 }
 
@@ -734,32 +732,30 @@
                 <table>
                     <thead>
                         <tr>
-                            <th>Email</th>
-                            <th>Name</th>
-                            <th>Status</th>
                             <th>Date</th>
+                            <th>Reason</th>
                             <th>Actions</th>
                         </tr>
                     </thead>
                     <tbody>
             `;
 
-                data.forEach(request => {
-                    const date = new Date(request.created_at).toLocaleDateString();
-                    const status = request.actioned ? 'actioned' : 'pending';
-                    const statusText = request.actioned ? 'Actioned' : 'Pending';
-                    const buttonText = request.actioned ? 'Mark Pending' : 'Mark Done';
-                    const buttonClass = request.actioned ? 'mark-pending' : 'mark-done';
+                data.forEach(entry => {
+                    const date = new Date(entry.created_at).toLocaleDateString();
+                    const reasonFull = entry.reason || 'No reason provided';
+                    // Truncate for the table; full text is available via View.
+                    const reasonShort = reasonFull.length > 80
+                        ? reasonFull.substring(0, 80) + '…'
+                        : reasonFull;
+                    // Escape to avoid breaking the cell with HTML in user text.
+                    const safeShort = escapeHtml(reasonShort);
 
                     html += `
                     <tr>
-                        <td>${request.email || 'N/A'}</td>
-                        <td>${request.full_name || 'N/A'}</td>
-                        <td><span class="status-badge ${status}">${statusText}</span></td>
                         <td>${date}</td>
+                        <td>${safeShort}</td>
                         <td>
-                            <button class="action-btn ${buttonClass}" onclick="toggleDeletionStatus(${request.id}, ${!request.actioned})">${buttonText}</button>
-                            <button class="action-btn" style="background: #0056b3; color: white; margin-left: 4px;" onclick="viewDeletionDetails(${request.id})">View</button>
+                            <button class="action-btn" style="background: #0056b3; color: white;" onclick="viewDeletionDetails('${entry.id}')">View</button>
                         </td>
                     </tr>
                 `;
@@ -773,54 +769,32 @@
                 document.getElementById('deletion-content').innerHTML = html;
             }
 
-            // Filter deletion requests
-            function filterDeletionRequests() {
-                const filter = document.getElementById('deletion-filter').value;
-                let filtered = deletionRequests;
+            // View full deletion reason
+            function viewDeletionDetails(id) {
+                const entry = deletionRequests.find(r => String(r.id) === String(id));
+                if (!entry) return;
 
-                if (filter !== '') {
-                    const isActioned = filter === 'true';
-                    filtered = deletionRequests.filter(item => item.actioned === isActioned);
-                }
-
-                renderDeletionRequests(filtered);
-            }
-
-            // Toggle deletion request status
-            async function toggleDeletionStatus(id, newStatus) {
-                try {
-                    const { error } = await supabase
-                        .from('deletion_requests')
-                        .update({ actioned: newStatus })
-                        .eq('id', id);
-
-                    if (error) throw error;
-
-                    showMessage('Status updated successfully', 'success');
-                    loadDeletionRequests();
-                } catch (error) {
-                    showMessage(`Error updating status: ${error.message}`, 'error');
-                }
-            }
-
-            // View deletion request details
-            async function viewDeletionDetails(id) {
-                const request = deletionRequests.find(r => r.id === id);
-                if (!request) return;
-
-                const date = new Date(request.created_at).toLocaleString();
+                const date = new Date(entry.created_at).toLocaleString();
                 let html = `
-                <h3>Deletion Request Details</h3>
-                <p><strong>Email:</strong> ${request.email || 'N/A'}</p>
-                <p><strong>Name:</strong> ${request.full_name || 'N/A'}</p>
+                <h3>Deletion Feedback</h3>
                 <p><strong>Date:</strong> ${date}</p>
-                <p><strong>Status:</strong> ${request.actioned ? 'Actioned' : 'Pending'}</p>
+                <p style="color: #aaa;">This entry is anonymised and cannot be linked to a specific user.</p>
                 <p><strong>Reason:</strong></p>
-                <p style="background: rgba(0,0,0,0.3); padding: 12px; border-radius: 6px; white-space: pre-wrap; word-break: break-word;">${request.reason || 'No reason provided'}</p>
+                <p style="background: rgba(0,0,0,0.3); padding: 12px; border-radius: 6px; white-space: pre-wrap; word-break: break-word;">${escapeHtml(entry.reason || 'No reason provided')}</p>
             `;
 
                 document.getElementById('modal-body').innerHTML = html;
                 document.getElementById('detailsModal').classList.add('active');
+            }
+
+            // Escape HTML so user-provided reason text can't inject markup.
+            function escapeHtml(str) {
+                return String(str)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
             }
 
             // Modal functions
