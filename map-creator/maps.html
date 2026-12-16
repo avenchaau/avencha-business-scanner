@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Map editor - Avencha</title>
+  <link rel="icon" type="image/svg+xml" href="../resources/Icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400..800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="maps.css">
+  <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js"></script>
+  <script src="../scanner/config.js"></script>
+  <script src="puzzles.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a href="#/" class="brand"><img src="../scanner/resources/logo.svg" alt="Avencha"><span>Map editor</span></a>
+    <nav class="topbar-actions">
+      <a href="admin-dashboard.html" class="link">Admin dashboard</a>
+      <span id="whoami" class="muted"></span>
+      <button class="btn btn-ghost" id="logoutBtn" type="button">Log out</button>
+    </nav>
+  </header>
+
+  <main id="app" aria-live="polite">
+    <p class="muted center pad-40">Loading…</p>
+  </main>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="maps.js"></script>
+</body>
+</html>
