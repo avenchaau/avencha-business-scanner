@@ -279,3 +279,74 @@ input[type=color] { width: 32px; height: 24px; padding: 0; border: 1px solid var
 .lightbox figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .lightbox img { width: min(420px, 90vw); height: auto; max-height: 80vh; object-fit: contain; border-radius: 16px; box-shadow: 0 8px 40px rgba(0,0,0,.5); background: #061831; }
 .lightbox figcaption { color: #fff; font-size: 14px; opacity: .85; text-align: center; }
+
+/* ---------- Map preview (preview.js) ---------- */
+.pv-overlay { position: fixed; inset: 0; z-index: 2500; background: rgba(6,24,49,.7); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.pv-shell { background: var(--bg); border-radius: 16px; width: min(760px, 100%); max-height: calc(100vh - 32px); display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 16px 48px rgba(0,0,0,.4); }
+.pv-top { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--white); }
+.pv-top .pv-muted { font-size: 13px; }
+.pv-x { margin-left: auto; border: none; background: none; font-size: 28px; line-height: 1; cursor: pointer; color: var(--muted); }
+.pv-body { display: flex; gap: 24px; padding: 16px 24px; overflow: hidden; min-height: 0; flex: 1; }
+.pv-steps { list-style: none; margin: 0; padding: 0; width: 220px; overflow: auto; font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+.pv-steps li { padding: 4px 8px; border-radius: 6px; cursor: pointer; color: var(--muted); }
+.pv-steps li:hover { background: var(--white); color: var(--text); }
+.pv-steps li.on { background: var(--navy); color: var(--white); font-weight: 600; }
+@media (max-width: 700px) { .pv-steps { display: none; } }
+.pv-phone { width: 340px; height: 680px; max-height: calc(100vh - 180px); border: 10px solid #111; border-radius: 36px; overflow: hidden; display: flex; flex-direction: column; background: #fff; margin: 0 auto; flex: 0 0 auto; }
+.pv-bar { background: var(--navy); padding: 12px 16px; flex: 0 0 auto; }
+.pv-logo { color: var(--orange); font-weight: 800; letter-spacing: .5px; }
+.pv-screen { flex: 1; overflow: auto; font-size: 14px; line-height: 1.45; color: #1a1a1a; }
+.pv-screen p { margin: 0 0 12px; }
+.pv-screen h2 { font-size: 22px; color: var(--navy); margin: 0 0 12px; }
+.pv-pad { padding: 16px; }
+.pv-center { text-align: center; }
+.pv-b { font-weight: 600; }
+.pv-grey { color: #4c4c4c; }
+.pv-muted { color: var(--muted); }
+.pv-tiny { font-size: 11px; color: var(--muted); margin-top: -4px !important; }
+.pv-small { font-size: 12px; }
+.pv-kicker { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--coral); font-weight: 700; }
+.pv-h-coral { color: var(--coral) !important; }
+.pv-btn { display: block; width: 100%; margin: 8px 0; padding: 10px 16px; border-radius: 999px; border: 2px solid var(--coral); background: var(--coral); color: #fff; font: 700 14px 'Baloo 2', sans-serif; cursor: pointer; text-align: center; text-decoration: none; }
+.pv-btn-outline { background: #fff; color: var(--coral); }
+.pv-btn-sm { width: auto; display: inline-block; padding: 4px 16px; font-size: 13px; }
+.pv-btn:disabled { opacity: .5; cursor: default; }
+.pv-row { display: flex; gap: 8px; }
+.pv-row .pv-btn { flex: 1; }
+.pv-link { border: none; background: none; color: var(--muted); font-size: 12px; text-decoration: underline; cursor: pointer; padding: 4px 0; }
+.pv-navy { background: var(--navy); min-height: 100%; padding: 16px; }
+.pv-card { background: #fff; border-radius: 16px; overflow: hidden; }
+.pv-card-img { aspect-ratio: 16/9; background: var(--navy-2) center/cover; position: relative; }
+.pv-price { position: absolute; left: 0; bottom: -1px; background: #fff; padding: 4px 16px; border-radius: 0 12px 0 0; font-weight: 700; font-size: 18px; }
+.pv-card-txt { padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 4px; }
+.pv-card-name { font-size: 18px; color: var(--navy); }
+.pv-card-loc { color: var(--coral); font-size: 13px; }
+.pv-card-desc { font-size: 13px; color: #333; }
+.pv-hero { aspect-ratio: 16/9; background: center/cover; border-radius: 12px; margin-bottom: 16px; }
+.pv-list { margin: 0 0 12px; padding-left: 20px; }
+.pv-area { position: relative; aspect-ratio: 1; background: var(--navy); }
+.pv-area img { width: 100%; height: 100%; object-fit: fill; display: block; }
+.pv-area-missing { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--orange); font-weight: 700; }
+.pv-area-overlay { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 16px; background: linear-gradient(transparent, rgba(6,24,49,.85)); color: #fff; font-weight: 700; }
+.pv-clue { font-size: 16px; font-weight: 600; color: var(--navy); border-left: 3px solid var(--orange); padding-left: 8px; }
+.pv-scramble { font-size: 20px; font-weight: 800; letter-spacing: 2px; color: var(--navy); margin-bottom: 12px; }
+.pv-cipher { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 12px; }
+.pv-cipher div { display: flex; flex-direction: column; background: var(--navy); color: #fff; border-radius: 6px; padding: 4px 6px; font-weight: 700; font-size: 12px; text-align: center; }
+.pv-ws { display: grid; grid-template-columns: repeat(9, 1fr); gap: 2px; margin-bottom: 12px; }
+.pv-ws span { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; background: var(--bg); border-radius: 4px; font-weight: 700; font-size: 13px; }
+.pv-cw { display: grid; gap: 2px; margin-bottom: 12px; }
+.pv-cw span { aspect-ratio: 1; }
+.pv-cw span.on { background: #fff; border: 1.5px solid var(--navy); border-radius: 3px; }
+.pv-answer input { width: 100%; min-height: 40px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin-top: 8px; }
+.pv-feedback { font-size: 13px; min-height: 18px; }
+.pv-feedback.ok { color: var(--ok); font-weight: 700; }
+.pv-feedback.bad { color: var(--err); }
+.pv-pin { font-size: 40px; text-align: center; margin-bottom: 8px; }
+.pv-incl { background: var(--bg); border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+.pv-dir { width: 100%; border-radius: 12px; margin-bottom: 8px; }
+.pv-game { background: var(--navy); color: var(--orange); border-radius: 12px; padding: 32px 8px; text-align: center; font-size: 22px; margin-bottom: 8px; }
+.pv-warn { background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 600; margin: 8px 0; }
+.pv-nav { display: flex; align-items: center; gap: 12px; padding: 12px 24px; border-top: 1px solid var(--line); background: var(--white); }
+.pv-navbtn { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 16px; font: 600 14px 'Baloo 2', sans-serif; cursor: pointer; }
+.pv-navbtn:disabled { opacity: .4; cursor: default; }
+.pv-count { flex: 1; text-align: center; color: var(--muted); font-size: 13px; }
