@@ -1038,6 +1038,8 @@
       const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
       const url = URL.createObjectURL(blob);
       $('img', preview).src = url;
+      $('img', preview).onclick = () => openLightbox(url);
+      $('img', preview).title = 'Click to view larger';
       preview.hidden = false;
       preview.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       $('[data-art-cancel]', preview).onclick = () => { preview.hidden = true; URL.revokeObjectURL(url); };
@@ -1062,9 +1064,33 @@
   // ---------------------------------------------------------------------------
   // Images
   // ---------------------------------------------------------------------------
+  // Full-size image preview (click any thumbnail)
+  function openLightbox(url) {
+    if (!url) return;
+    const box = document.createElement('div');
+    box.className = 'lightbox';
+    box.innerHTML = `<figure><img src="${esc(url)}" alt="Full-size preview"><figcaption>Shown at about the size it appears in the app. Click anywhere or press Esc to close.</figcaption></figure>`;
+    const close = () => { box.remove(); document.removeEventListener('keydown', onKey); };
+    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    box.addEventListener('click', close);
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(box);
+  }
+  const thumbUrl = (el) => { const m = (el?.style.backgroundImage || '').match(/url\(["']?(.*?)["']?\)/); return m && m[1] ? m[1] : ''; };
+
   function bindDrop(drop, onFile) {
     if (!drop) return;
     const input = $('input[type=file]', drop);
+    const thumb = $('.thumb', drop);
+    if (thumb) {
+      thumb.title = 'Click to view larger';
+      thumb.addEventListener('click', (e) => {
+        const url = thumbUrl(thumb);
+        if (!url) return; // no image yet: fall through to choosing a file
+        e.stopPropagation();
+        openLightbox(url);
+      });
+    }
     drop.addEventListener('click', (e) => { if (e.target !== input) input.click(); });
     input.addEventListener('change', () => { if (input.files[0]) onFile(input.files[0]); input.value = ''; });
     drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
