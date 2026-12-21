@@ -981,17 +981,18 @@
     const has = step.latitude != null && step.longitude != null;
     const map = L.map(el, { scrollWheelZoom: false }).setView(has ? [step.latitude, step.longitude] : [-37.8136, 144.9631], has ? 15 : 10);
     // Google-like street map by default, with a satellite option for car parks, tracks and lookouts.
-    const streets = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-      maxZoom: 20, subdomains: 'abcd', attribution: '© OpenStreetMap contributors © CARTO',
+    // Esri tiles need no API key (CARTO's now do).
+    const esri = (svc) => `https://server.arcgisonline.com/ArcGIS/rest/services/${svc}/MapServer/tile/{z}/{y}/{x}`;
+    const streets = L.tileLayer(esri('World_Street_Map'), {
+      maxZoom: 19, attribution: 'Map © Esri, HERE, Garmin, OpenStreetMap contributors',
     });
-    const satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    const satellite = L.tileLayer(esri('World_Imagery'), {
       maxZoom: 19, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics',
     });
-    const labels = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png', {
-      maxZoom: 20, subdomains: 'abcd', pane: 'overlayPane',
-    });
+    const roads = L.tileLayer(esri('Reference/World_Transportation'), { maxZoom: 19, pane: 'overlayPane' });
+    const labels = L.tileLayer(esri('Reference/World_Boundaries_and_Places'), { maxZoom: 19, pane: 'overlayPane' });
     streets.addTo(map);
-    L.control.layers({ Map: streets, Satellite: L.layerGroup([satellite, labels]) }, null, { position: 'topright', collapsed: false }).addTo(map);
+    L.control.layers({ Map: streets, Satellite: L.layerGroup([satellite, roads, labels]) }, null, { position: 'topright', collapsed: false }).addTo(map);
     state.leaflet[step.uid] = { map, marker: null };
     if (has) addMarker(step, root);
     map.on('click', (e) => setPin(step, root, e.latlng.lat, e.latlng.lng, false));
