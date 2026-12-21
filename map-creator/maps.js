@@ -312,6 +312,7 @@
         <span class="pill ${m.is_published ? 'pill-live' : 'pill-draft'}">${m.is_published ? 'Live' : 'Draft'}</span>
         <span id="saveState" class="save-state ${state.dirty ? 'dirty' : ''}">${state.dirty ? 'Unsaved changes' : (m.id ? 'All changes saved' : 'Not saved yet')}</span>
         <div class="row row-end">
+          <button class="btn btn-secondary" id="previewBtn" type="button">Preview</button>
           <button class="btn btn-primary" id="saveBtn" type="button">Save</button>
         </div>
       </div>
@@ -341,6 +342,7 @@
       document.getElementById(`stop-${s.uid}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
     $('#saveBtn').addEventListener('click', save);
+    $('#previewBtn').addEventListener('click', openPreview);
     initSortable();
     refreshSide();
   }
@@ -1233,6 +1235,19 @@
     m.is_published = goingLive;
     toast(goingLive ? 'Published. It’s now in the app.' : 'Hidden from players.');
     renderEditor();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Preview: click through the map as a player would (preview.js)
+  // ---------------------------------------------------------------------------
+  function openPreview() {
+    if (!window.AvenchaPreview) return toast('Preview couldn’t load. Refresh the page.', true);
+    if (!state.steps.length) return toast('Add at least one stop to preview.', true);
+    AvenchaPreview.open({
+      map: clone(state.map),
+      steps: state.steps.map((s) => ({ ...clone(s), puzzle: clone(puzzleData(s)) })),
+      publicUrl,
+    });
   }
 
   // ---------------------------------------------------------------------------
