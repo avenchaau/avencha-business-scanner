@@ -552,7 +552,27 @@
           <div><b>Area map image</b><p class="help small muted">Drop a square image here, or click to choose.</p></div>
           <input type="file" accept="image/*" hidden>
         </div>
-        <div class="row"><button class="btn btn-secondary btn-sm" type="button" data-snapshot>Make one from the pin's area</button><span class="help small muted">Uses the current map view above: zoom out until the spot isn't obvious, then click.</span></div>
+        <div class="row"><button class="btn btn-accent btn-sm" type="button" data-snapshot>Generate area map</button><span class="help small muted">Draws the area shown in the map above in the Avencha style. Zoom out until the spot isn't obvious, then click.</span></div>
+        <details class="more">
+          <summary>Area map style</summary>
+          <div class="row">
+            <label class="switch"><input type="checkbox" data-art="tracks" ${artPrefs().tracks ? 'checked' : ''}> Walking tracks</label>
+            <label class="switch"><input type="checkbox" data-art="streams" ${artPrefs().streams ? 'checked' : ''}> Creeks</label>
+            <label class="switch">Background <input type="color" data-art="background" value="${esc(artPrefs().background)}"></label>
+            <label class="switch">Lines <input type="color" data-art="line" value="${esc(artPrefs().line)}"></label>
+          </div>
+        </details>
+        <div class="art-preview" data-art-preview hidden>
+          <img alt="Generated area map preview">
+          <div class="stack-8">
+            <b>Use this map?</b>
+            <p class="help small muted">Check it doesn't give the exact spot away.</p>
+            <div class="row">
+              <button class="btn btn-primary btn-sm" type="button" data-art-use>Use this map</button>
+              <button class="btn btn-text btn-sm" type="button" data-art-cancel>Cancel</button>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div class="stop-section stack-16">
@@ -875,6 +895,11 @@
       markDirty();
     });
     $('[data-snapshot]', root).addEventListener('click', () => snapshotArea(step, root));
+    $$('[data-art]', root).forEach((el) => el.addEventListener('change', () => {
+      const p = artPrefs();
+      p[el.dataset.art] = el.type === 'checkbox' ? el.checked : el.value;
+      saveArtPrefs(p);
+    }));
     $('[data-remove-stop]', root).addEventListener('click', () => {
       if (!confirm(`Remove “${step.location || 'this stop'}”? It's only deleted when you save.`)) return;
       if (step.id) state.removedStepIds.push(step.id);
@@ -953,7 +978,18 @@
     if (!el || !window.L) return;
     const has = step.latitude != null && step.longitude != null;
     const map = L.map(el, { scrollWheelZoom: false }).setView(has ? [step.latitude, step.longitude] : [-37.8136, 144.9631], has ? 15 : 10);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap contributors', crossOrigin: true }).addTo(map);
+    // Google-like street map by default, with a satellite option for car parks, tracks and lookouts.
+    const streets = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+      maxZoom: 20, subdomains: 'abcd', attribution: '© OpenStreetMap contributors © CARTO',
+    });
+    const satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 19, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics',
+    });
+    const labels = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png', {
+      maxZoom: 20, subdomains: 'abcd', pane: 'overlayPane',
+    });
+    streets.addTo(map);
+    L.control.layers({ Map: streets, Satellite: L.layerGroup([satellite, labels]) }, null, { position: 'topright', collapsed: false }).addTo(map);
     state.leaflet[step.uid] = { map, marker: null };
     if (has) addMarker(step, root);
     map.on('click', (e) => setPin(step, root, e.latlng.lat, e.latlng.lng, false));
@@ -981,63 +1017,45 @@
   function destroyLeaflet(uid) { const lf = state.leaflet[uid]; if (lf) { lf.map.remove(); delete state.leaflet[uid]; } }
   function destroyLeaflets() { Object.keys(state.leaflet).forEach(destroyLeaflet); }
 
-  // Build a square, dark area map from OpenStreetMap tiles around the current view.
+  // ---------- Area map generator (map-art.js) ----------
+  const ART_DEFAULTS = { tracks: true, streams: true, background: '#061831', line: '#4AAEEB' };
+  function artPrefs() {
+    try { return { ...ART_DEFAULTS, ...(JSON.parse(localStorage.getItem('avencha_art')) || {}) }; } catch { return { ...ART_DEFAULTS }; }
+  }
+  function saveArtPrefs(p) { try { localStorage.setItem('avencha_art', JSON.stringify(p)); } catch { /* ignore */ } }
+
   async function snapshotArea(step, root) {
     const lf = state.leaflet[step.uid];
-    if (!lf) return;
+    if (!lf || !window.AvenchaMapArt) return;
     const btn = $('[data-snapshot]', root);
-    btn.disabled = true; btn.textContent = 'Making map…';
+    const preview = $('[data-art-preview]', root);
+    btn.disabled = true; btn.textContent = 'Drawing map… (can take up to a minute)';
+    preview.hidden = true;
     try {
-      const SIZE = 1024, TILE = 256;
-      const zoom = Math.min(lf.map.getZoom(), 17);
-      const centre = lf.map.project(lf.map.getCenter(), zoom);
-      const topLeft = centre.subtract([SIZE / 2, SIZE / 2]);
-      const canvas = document.createElement('canvas');
-      canvas.width = SIZE; canvas.height = SIZE;
-      const ctx = canvas.getContext('2d');
-      const x0 = Math.floor(topLeft.x / TILE), y0 = Math.floor(topLeft.y / TILE);
-      const x1 = Math.floor((topLeft.x + SIZE) / TILE), y1 = Math.floor((topLeft.y + SIZE) / TILE);
-      const jobs = [];
-      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
-        jobs.push(new Promise((resolve, reject) => {
-          const img = new Image();
-          img.crossOrigin = 'anonymous';
-          img.onload = () => { ctx.drawImage(img, x * TILE - topLeft.x, y * TILE - topLeft.y); resolve(); };
-          img.onerror = reject;
-          img.src = `https://tile.openstreetmap.org/${zoom}/${x}/${y}.png`;
-        }));
-      }
-      await Promise.all(jobs);
-      // Avencha style: dark navy map
-      const styled = document.createElement('canvas');
-      styled.width = SIZE; styled.height = SIZE;
-      const s = styled.getContext('2d');
-      s.filter = 'grayscale(1) invert(1) brightness(0.75) contrast(1.1)';
-      s.drawImage(canvas, 0, 0);
-      s.filter = 'none';
-      s.globalCompositeOperation = 'multiply';
-      s.fillStyle = '#2b5aa8';
-      s.fillRect(0, 0, SIZE, SIZE);
-      s.globalCompositeOperation = 'source-over';
-      s.fillStyle = 'rgba(6,24,49,.55)';
-      s.fillRect(SIZE - 300, SIZE - 30, 300, 30);
-      s.fillStyle = '#ffffff';
-      s.font = '18px sans-serif';
-      s.textAlign = 'right';
-      s.fillText('© OpenStreetMap contributors', SIZE - 10, SIZE - 9);
-      const blob = await new Promise((r) => styled.toBlob(r, 'image/png'));
-      const file = new File([blob], `${slugify(step.location) || 'stop'}-area.png`, { type: 'image/png' });
-      const path = await uploadImage(file, 'area');
-      if (path) {
+      const prefs = artPrefs();
+      const bounds = AvenchaMapArt.boundsFromLeaflet(lf.map);
+      const canvas = await AvenchaMapArt.render(bounds, { size: 1024, ...prefs });
+      const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
+      const url = URL.createObjectURL(blob);
+      $('img', preview).src = url;
+      preview.hidden = false;
+      preview.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      $('[data-art-cancel]', preview).onclick = () => { preview.hidden = true; URL.revokeObjectURL(url); };
+      $('[data-art-use]', preview).onclick = async () => {
+        const file = new File([blob], `${slugify(step.location) || 'stop'}-area.png`, { type: 'image/png' });
+        const path = await uploadImage(file, 'area');
+        if (!path) return;
         step.map_url = path;
         $('[data-drop="map_url"] .thumb', root).style.backgroundImage = `url('${publicUrl(path)}')`;
+        preview.hidden = true;
+        URL.revokeObjectURL(url);
         markDirty(); refreshStopHead(step);
-        toast('Area map made. Check it doesn’t give the spot away.');
-      }
+        toast('Area map added');
+      };
     } catch (e) {
-      toast('Couldn’t make the map image. Upload one instead.', true);
+      toast(e && /No roads/.test(e.message) ? e.message : 'Couldn’t reach the map data service. Try again in a minute, or upload an image instead.', true);
     } finally {
-      btn.disabled = false; btn.textContent = 'Make one from the pin\'s area';
+      btn.disabled = false; btn.textContent = 'Generate area map';
     }
   }
 
