@@ -211,6 +211,21 @@
       }
       ctx.restore();
     }
+    drawCredit(ctx, opts);
+  }
+
+  // OpenStreetMap licence credit: as small and faint as stays legible on a
+  // phone (about 6pt when the map fills the screen width), bottom-right.
+  function drawCredit(ctx, opts) {
+    const scale = opts.size / 1024;
+    ctx.save();
+    ctx.globalAlpha = 0.45;
+    ctx.fillStyle = opts.line;
+    ctx.font = `${Math.round(16 * scale)}px -apple-system, "Segoe UI", Roboto, sans-serif`;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText('© OpenStreetMap contributors', opts.size - 10 * scale, opts.size - 8 * scale);
+    ctx.restore();
   }
 
   async function render(bounds, options = {}) {
