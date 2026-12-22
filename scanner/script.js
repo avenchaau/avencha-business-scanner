@@ -3,17 +3,18 @@ var supabase = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE
 let currentRedemptionData = null;
 let businessAuthenticated = false;
 
+let businessAccessCode = null;
+
 async function checkBusinessPassword() {
     const password = prompt('Enter business access code:');
     if (!password) return false;
 
-    const { data } = await supabase
-        .from('business_access')
-        .select('business_name')
-        .eq('access_code', password);
+    // Codes are checked on the server; they can't be read from the page.
+    const { data: businessName, error } = await supabase.rpc('scanner_check_code', { p_code: password.trim() });
 
-    if (data && data.length > 0) {
+    if (!error && businessName) {
         businessAuthenticated = true;
+        businessAccessCode = password.trim();
         return true;
     } else {
         alert('Invalid access code');
@@ -21,79 +22,43 @@ async function checkBusinessPassword() {
     }
 }
 
+const formatDate = (value) => value
+    ? new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+    : null;
+
 async function loadRedemptionData(userId, mapId, stepNumber) {
     try {
-        // Check if already redeemed
-        const { data: existingRedemption } = await supabase
-            .from('user_redemptions')
-            .select('*')
-            .eq('user_id', userId)
-            .eq('map_id', mapId)
-            .eq('step_number', stepNumber);
+        // One server call: who, which stop, and whether THIS purchase has
+        // already redeemed it (each purchase gets its own inclusions).
+        const { data, error } = await supabase.rpc('scanner_lookup', {
+            p_user: userId,
+            p_map: parseInt(mapId),
+            p_step: stepNumber,
+        });
+        if (error) throw error;
 
-        let isAlreadyRedeemed = false;
-        let redemptionDate = 'Not redeemed yet';
-
-        if (existingRedemption && existingRedemption.length > 0) {
-            isAlreadyRedeemed = true;
-            redemptionDate = new Date(existingRedemption[0].created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+        if (!data.has_purchase) {
+            showError('This customer hasn\'t purchased this Avencha.');
+            return;
         }
 
-        /// get from profiles table
-        let userName = 'Customer';
-        try {
-            const { data: profileData } = await supabase
-                .from('profiles')
-                .select('name')
-                .eq('id', userId);
-
-            userName = profileData?.[0]?.name || 'Customer';
-        } catch (error) {
-            // If we can't access profile data, just use the user ID
-            userName = `User: ${userId.substring(0, 8)}...`;
-        }
-
-        // Get map and step details
-        const { data: mapData } = await supabase
-            .from('adventure_maps')
-            .select('name')
-            .eq('id', mapId);
-
-        const { data: stepData } = await supabase
-            .from('map_steps')
-            .select('location, inclusion_title, inclusion_options, inclusion_instructions, substitutions')
-            .eq('map_id', mapId)
-            .eq('step_number', stepNumber);
-
-        // Get payment date
-        const { data: purchaseData, error: purchaseError } = await supabase
-            .from('user_purchases')
-            .select('purchase_date')
-            .eq('user_id', userId.toString())
-            .eq('map_id', parseInt(mapId));
-
-        console.log('Purchase query result:', { purchaseData, purchaseError, userId: userId.toString(), mapId: parseInt(mapId) });
-        console.log('URL Parameters:', { userId, mapId, stepNumber });
-
-        // Store redemption data
+        const step = data.step || {};
         currentRedemptionData = {
             userId,
             mapId,
             stepNumber,
-            userName: userName,
-            mapName: mapData?.[0]?.name || 'Unknown Map',
-            stepLocation: stepData?.[0]?.location || 'Unknown Location',
-            inclusionTitle: stepData?.[0]?.inclusion_title || '',
-            inclusionOptions: (stepData?.[0]?.inclusion_options || '').replace(/,/g, '<br>'),
-            substitutions: stepData?.[0]?.substitutions || '',
-            paymentDate: (purchaseData && purchaseData.length > 0 && purchaseData[0].purchase_date) ? new Date(purchaseData[0].purchase_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : 'Unknown',
-            isAlreadyRedeemed,
-            redemptionDate
+            userName: data.user_name || 'Customer',
+            mapName: data.map_name || 'Unknown Map',
+            stepLocation: step.location || 'Unknown Location',
+            inclusionTitle: step.inclusion_title || '',
+            inclusionOptions: (step.inclusion_options || '').replace(/,/g, '<br>'),
+            substitutions: step.substitutions || '',
+            paymentDate: formatDate(data.purchase_date) || 'Unknown',
+            isAlreadyRedeemed: !!data.redeemed_at,
+            redemptionDate: formatDate(data.redeemed_at) || 'Not redeemed yet',
         };
 
-        // Show redemption interface
         displayRedemptionData();
-
     } catch (error) {
         showError('Error loading redemption data: ' + error.message);
     }
@@ -134,23 +99,32 @@ async function processRedemption() {
     button.textContent = 'Processing...';
 
     try {
-        const { error } = await supabase
-            .from('user_redemptions')
-            .insert({
-                user_id: currentRedemptionData.userId,
-                map_id: currentRedemptionData.mapId,
-                step_number: currentRedemptionData.stepNumber,
-                inclusion_type: currentRedemptionData.inclusionOptions,
-                inclusion_title: currentRedemptionData.inclusionTitle,
-                location: currentRedemptionData.stepLocation,
-                qr_code: `avencha://redeem?user=${currentRedemptionData.userId}&map=${currentRedemptionData.mapId}&step=${currentRedemptionData.stepNumber}`,
-                created_at: new Date().toISOString()
-            });
-
+        const { data, error } = await supabase.rpc('scanner_redeem', {
+            p_code: businessAccessCode,
+            p_user: currentRedemptionData.userId,
+            p_map: parseInt(currentRedemptionData.mapId),
+            p_step: currentRedemptionData.stepNumber,
+        });
         if (error) throw error;
 
+        if (!data.ok) {
+            const messages = {
+                already_redeemed: 'Already redeemed for this purchase.',
+                invalid_code: 'Invalid access code.',
+                no_purchase: 'This customer hasn\'t purchased this Avencha.',
+                no_stop: 'This stop could not be found.',
+            };
+            if (data.error === 'invalid_code') businessAuthenticated = false;
+            if (data.error === 'already_redeemed') {
+                document.getElementById('redeemed-card').style.display = 'block';
+                button.style.display = 'none';
+                document.getElementById('disclaimer').style.display = 'none';
+            }
+            throw new Error(messages[data.error] || data.error);
+        }
+
         // Update redemption date display and show redeemed card
-        document.getElementById('redemption-date').textContent = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+        document.getElementById('redemption-date').textContent = formatDate(data.redeemed_at);
         document.getElementById('redeemed-card').style.display = 'block';
         button.style.display = 'none';
         document.getElementById('disclaimer').style.display = 'none';
