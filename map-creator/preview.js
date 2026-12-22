@@ -36,11 +36,12 @@
     return normalise(guess) === normalise(answer);
   }
 
+  // Same link the iPhone app opens: a pin at the stop, labelled with its name.
   function directionsUrl(step) {
-    const dest = step.use_coords && step.latitude != null
-      ? `${step.latitude},${step.longitude}`
-      : encodeURIComponent(step.location || '');
-    return `https://www.google.com/maps/dir/?api=1&destination=${dest}`;
+    const name = String(step.location || '').trim();
+    if (step.latitude == null || step.longitude == null) return `https://maps.apple.com/?q=${encodeURIComponent(name)}`;
+    const coords = `${step.latitude},${step.longitude}`;
+    return `https://maps.apple.com/?ll=${coords}&q=${encodeURIComponent(name || coords)}`;
   }
 
   // ---------------------------------------------------------------------------
@@ -115,9 +116,9 @@
             ${step.description ? `<p>${nl2br(step.description)}</p>` : warn('No “About this spot & getting there” text')}
             ${step.inclusion_title ? `<div class="pv-incl"><b>What's Included</b><p>${esc(step.inclusion_title)}</p><p>${esc(step.inclusion_options)}</p><p class="pv-muted">${esc(step.inclusion_instructions)}</p></div>` : ''}
             ${dir ? `<img class="pv-dir" src="${esc(dir)}" alt="">` : ''}
-            ${step.latitude == null && step.use_coords ? warn('Directions use the pin, but no pin is set') : ''}
+            ${step.latitude == null ? warn('No pin set, so directions can’t find this spot') : ''}
             <a class="pv-btn pv-btn-outline" href="${esc(directionsUrl(step))}" target="_blank" rel="noopener">GET DIRECTIONS</a>
-            <p class="pv-tiny">Opens Google Maps to ${step.use_coords ? 'the exact pin' : `“${esc(step.location)}”`}, so you can check it lands in the right place.</p>
+            <p class="pv-tiny">Opens Apple Maps at your pin, like the app, so you can check it lands in the right place.</p>
             <button class="pv-btn" data-next>${isLast ? 'NEXT' : 'NEXT CLUE'}</button></div>`;
       }
       case 'finish': {
