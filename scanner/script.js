@@ -5,21 +5,30 @@ let businessAuthenticated = false;
 
 let businessAccessCode = null;
 
+const SUPPORT_EMAIL = 'support@avencha.com.au';
+const FORGOT_CODE = `Forgotten your code or can't find it? Email ${SUPPORT_EMAIL}`;
+
 async function checkBusinessPassword() {
     const password = prompt('Enter business access code:');
     if (!password) return false;
 
     // Codes are checked on the server; they can't be read from the page.
-    const { data: businessName, error } = await supabase.rpc('scanner_check_code', { p_code: password.trim() });
+    const { data, error } = await supabase.rpc('scanner_check_code', { p_code: password.trim() });
 
-    if (!error && businessName) {
+    if (!error && data && data.ok) {
         businessAuthenticated = true;
         businessAccessCode = password.trim();
         return true;
-    } else {
-        alert('Invalid access code');
-        return false;
     }
+    if (data && data.error === 'locked') {
+        alert(`Too many incorrect codes on this device. Please wait 15 minutes and try again.\n\n${FORGOT_CODE}`);
+    } else if (data && data.error === 'invalid') {
+        const left = data.tries_left;
+        alert(`Incorrect access code.${left != null ? ` ${left} ${left === 1 ? 'try' : 'tries'} left before this device is paused for 15 minutes.` : ''}\n\n${FORGOT_CODE}`);
+    } else {
+        alert(`We couldn't check the code. Please try again.\n\n${FORGOT_CODE}`);
+    }
+    return false;
 }
 
 const formatDate = (value) => value
@@ -110,11 +119,12 @@ async function processRedemption() {
         if (!data.ok) {
             const messages = {
                 already_redeemed: 'Already redeemed for this purchase.',
-                invalid_code: 'Invalid access code.',
+                invalid_code: `Incorrect access code. ${FORGOT_CODE}`,
+                locked: `Too many incorrect codes on this device. Please wait 15 minutes. ${FORGOT_CODE}`,
                 no_purchase: 'This customer hasn\'t purchased this Avencha.',
                 no_stop: 'This stop could not be found.',
             };
-            if (data.error === 'invalid_code') businessAuthenticated = false;
+            if (data.error === 'invalid_code' || data.error === 'locked') businessAuthenticated = false;
             if (data.error === 'already_redeemed') {
                 document.getElementById('redeemed-card').style.display = 'block';
                 button.style.display = 'none';
