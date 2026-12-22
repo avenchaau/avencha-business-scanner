@@ -84,7 +84,7 @@
   function blankStep() {
     return {
       uid: newUid(), id: null, location: '', step_type: 'clue', latitude: null, longitude: null,
-      use_coords: false, opening_hours: '', notes: '', description: '', final_words: '',
+      use_coords: true, opening_hours: '', notes: '', description: '', final_words: '',
       map_url: '', directions_image: '', inclusion_title: '', inclusion_options: '', inclusion_instructions: '',
       puzzle: { clue: { textList: [''], answer: '', hint: '' } },
     };
@@ -131,7 +131,7 @@
     const d = puzzleData(step);
     const row = {
       map_id: mapId, step_number: index, location: step.location.trim(), step_type: step.step_type,
-      latitude: step.latitude, longitude: step.longitude, use_coords: !!step.use_coords,
+      latitude: step.latitude, longitude: step.longitude, use_coords: true,
       opening_hours: step.opening_hours.trim() || null, notes: step.notes.trim() || null,
       description: step.description.trim() || null, final_words: step.final_words.trim() || null,
       map_url: step.map_url || null, directions_image: step.directions_image || null,
@@ -533,9 +533,8 @@
         <div class="loc-map" data-leaflet></div>
         <div class="row small">
           <span class="muted" data-coords>${step.latitude != null ? `Pin: ${step.latitude.toFixed(6)}, ${step.longitude.toFixed(6)}` : 'No pin yet'}</span>
-          <label class="switch row-end"><input type="checkbox" data-s="use_coords" ${step.use_coords ? 'checked' : ''}> Directions go to the exact pin</label>
         </div>
-        <p class="help small muted">Leave the switch off to send players to the place name (best for venues). Turn it on for spots Maps doesn't know by name, like a lookout or a hidden path.</p>
+        <p class="help small muted">Get Directions takes players to this exact pin, labelled with the place name. Put the pin where you want them to arrive (e.g. the entrance or car park).</p>
         ${field('Opening hours (optional)', `<input type="text" data-s="opening_hours" value="${esc(step.opening_hours)}" placeholder="e.g. 10am - 5pm">`)}
       </div>
 
